@@ -1,4 +1,46 @@
-# 1.1.99
+# 1.2.0
+
+## 中文
+
+- 版本 **1.2.0**：技能包修复 —— **115 个子技能此前只在包里、运行时根本找不到**。
+
+### 修复
+- `installBundledSkills()` 原先只同步 `skills/redteam/*.md`（28 个平铺文件），**完全跳过了 `skills/hack-skills/`（103 个）和 `skills/yak-skills/`（12 个）**。
+  包里有、发布 zip 里有、但运行时 `$DSH_HOME/redteam/skills/` 里没有 → 索引让智能体去 grep 一个不存在的目录。
+- `packagePaths()` 新增 `skillsRoot`；新增 `syncSkillTree()` 递归同步子目录（逐文件比对内容，不删除目标里多出来的文件 —— 用户自己加的笔记不会被抹）。
+- 索引路径改为运行时稳定路径 `$DSH_HOME/redteam/skills/hack-skills/`（原来写的仓库相对路径 `skills/hack-skills/` 在宿主 cwd 下不存在）。
+
+### 现状
+| 技能层 | 数量 | 落盘位置 | 进 available_skills |
+|---|---|---|---|
+| 红队技能（平铺 .md） | 28 | `$DSH_HOME/redteam/skills/` | ✓ 直接可见 |
+| hack-skills 素材库 | 103 | `$DSH_HOME/redteam/skills/hack-skills/` | ✗ 按需 `cp` 后可见 |
+| yak-skills 素材库 | 12 | `$DSH_HOME/redteam/skills/yak-skills/` | ✗ 同上 |
+
+`webshell-toolkit` 属于第一层，直接可用（含冰蝎/哥斯拉无 GUI 生成、密钥替换、7 种模板）。
+
+### 测试
+- 新增 2 项：随包技能数量断言（28 / 103 / 12）、`installBundledSkills` 必须同步子目录。共 27 项全过。
+
+## English
+
+- **1.2.0**: skill-pack fix — **115 sub-skills shipped in the package but missing at runtime**.
+
+### Fixed
+- `installBundledSkills()` only synced `skills/redteam/*.md` (28 flat files) and skipped `skills/hack-skills/` (103) and `skills/yak-skills/` (12) entirely: present in the repo and in the release zip, absent from `$DSH_HOME/redteam/skills/` at runtime — the index told agents to grep a directory that did not exist.
+- `packagePaths()` gains `skillsRoot`; new `syncSkillTree()` recursively mirrors sub-directories file-by-file without deleting extra target files.
+- Index paths now use the runtime-stable `$DSH_HOME/redteam/skills/...` form.
+
+### Inventory
+| Layer | Count | Location | In available_skills |
+|---|---|---|---|
+| Red-team skills (flat .md) | 28 | `$DSH_HOME/redteam/skills/` | yes |
+| hack-skills library | 103 | `$DSH_HOME/redteam/skills/hack-skills/` | opt-in via `cp` |
+| yak-skills library | 12 | `$DSH_HOME/redteam/skills/yak-skills/` | opt-in via `cp` |
+
+### Tests
+- Two new assertions (skill counts 28/103/12, sub-directory sync); 27 total, all passing.
+
 
 ## 中文
 

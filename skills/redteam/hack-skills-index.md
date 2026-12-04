@@ -9,16 +9,26 @@ description: >-
 
 **来源**：[yaklang/hack-skills](https://github.com/yaklang/hack-skills)（MIT），定位是"只讲基础模型通常不会的招"——不覆盖 `<script>alert(1)</script>` 级别的入门内容，全部是场景化进阶打法。
 
-**加载方式**：每个技能是独立目录，含 `SKILL.md`（主 playbook）+ 若干伴随文档（`SCENARIOS.md` 真实 CVE 场景 / `*_TRICKS.md` 进阶技巧）。按需读文件：
+**落盘位置**：插件启动时会把整套素材库同步到 `$DSH_HOME/redteam/skills/hack-skills/`（103 个技能 / 167 个文件）。每个技能是独立目录，含 `SKILL.md`（主 playbook）+ 若干伴随文档（`SCENARIOS.md` 真实 CVE 场景 / `*_TRICKS.md` 进阶技巧）。
 
 ```bash
-# 按关键词搜技能
-grep -rl "<关键词>" skills/hack-skills/*/SKILL.md | head
+# 路径直接用这个（不要用仓库相对路径，运行时 cwd 不是仓库根）
+HK="$DSH_HOME/redteam/skills/hack-skills"
+
+# 按关键词定位技能
+grep -rl "<关键词>" "$HK"/*/SKILL.md | head
 # 读某个技能
-cat skills/hack-skills/<技能名>/SKILL.md
+cat "$HK/<技能名>/SKILL.md"
+# 列全部技能名
+ls "$HK"
 ```
 
-**安装为宿主技能（可选）**：`cp -r skills/hack-skills/<技能名> ~/.dsh/skills/`，宿主重启后出现在 available_skills。
+**装成宿主技能（可选）**：素材库默认不进 `available_skills`（103 个会让技能列表爆掉）。要在当前会话里用 `skill` 工具直接加载某个技能，再复制过去：
+
+```bash
+cp -r "$HK/<技能名>" "$DSH_HOME/skills/"
+# 宿主重启后该技能出现在 available_skills
+```
 
 ## 分类索引
 

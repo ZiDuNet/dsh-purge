@@ -126,3 +126,26 @@ test("前端 fetch 的插件路由都在后端注册过（防止写错路径拿�
   const missing = [...used].filter((p) => !registered.has(p) && !KNOWN_UNIMPLEMENTED.has(p));
   assert.equal(missing.length, 0, `前端调用了后端没注册的路由: ${missing.join(", ")}`);
 });
+
+test("随包技能完整：28 个红队技能 + 103 hack-skills + 12 yak-skills", () => {
+  const skillsRoot = path.join(ROOT, "skills");
+  const redteam = fs.readdirSync(path.join(skillsRoot, "redteam")).filter((f) => f.endsWith(".md"));
+  assert.ok(redteam.length >= 28, `红队技能应 >= 28，实际 ${redteam.length}`);
+  assert.ok(redteam.includes("webshell-toolkit.md"), "缺 webshell-toolkit");
+
+  for (const [dir, min] of [["hack-skills", 103], ["yak-skills", 12]]) {
+    const base = path.join(skillsRoot, dir);
+    assert.ok(fs.existsSync(base), `缺素材库 ${dir}`);
+    const count = fs.readdirSync(base).filter((d) => fs.existsSync(path.join(base, d, "SKILL.md"))).length;
+    assert.ok(count >= min, `${dir} 应有 >= ${min} 个 SKILL.md，实际 ${count}`);
+  }
+});
+
+test("installBundledSkills 会同步子目录素材库（不只是平铺 .md）", async () => {
+  const mod = await import("../lib/redteam/index.js");
+  const r = mod.installBundledSkills();
+  assert.ok(r && typeof r === "object", "installBundledSkills 应返回报告");
+  assert.ok(Array.isArray(r.dirs), "报告应含 dirs");
+  assert.ok(r.dirs.includes("hack-skills"), "应同步 hack-skills");
+  assert.ok(r.dirs.includes("yak-skills"), "应同步 yak-skills");
+});

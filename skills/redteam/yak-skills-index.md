@@ -10,7 +10,7 @@ description: >-
 
 **来源**：[yaklang/yak-skills](https://github.com/yaklang/yak-skills)（MIT）。Yaklang 是专为网络安全设计的 Go 语言 DSL（[yaklang/yaklang](https://github.com/yaklang/yaklang)，⭐652），Yakit 是其 ALL-IN-ONE 图形平台（[yaklang/yakit](https://github.com/yaklang/yakit)，⭐7865）。
 
-**加载方式**：`cat skills/yak-skills/<技能名>/SKILL.md`
+**加载方式**：`cat $DSH_HOME/redteam/skills/yak-skills/<技能名>/SKILL.md`
 
 **引擎安装**：`yak` 二进制未装时从 https://github.com/yaklang/yaklang/releases 下载（Linux amd64）；Yakit 桌面版 https://github.com/yaklang/yakit/releases 。装好后本技能包的全部脚本可直接运行。
 
