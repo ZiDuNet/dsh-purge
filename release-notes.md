@@ -1,4 +1,27 @@
-# 1.1.97
+# 1.1.98
+
+## 中文
+
+- 版本 **1.1.98**：适配 DSH 宿主 **0.2.3-alpha.3**（上游改用打包器，`shared-<hash>.js` 动态文件名）。
+- **补丁全部对齐**：69 项 `67 applied / 0 pending / 0 drifted`，宿主版本判定 `supported: true`。
+  - 新增 `resolveShimTarget()`：目标文件若是打包器 re-export 垫片，顺 `import "./shared-<hash>.js"` 自动解析真文件（hash 每次构建都变，写死路径必失配）。
+  - 新增 `obsoleteWhenAbsent`：补丁可声明"功能已被上游移除"的关键符号，全都不剩时判 `na` 而不再永久 `drifted`（#56/#77/#87/#88）。
+  - 修正 targetFiles：`run_code` 描述实际在 `dsh-tool-registry-ptc`；子代理 scope 文案实际在 `types/child-agent.js`。
+  - 逐条对齐重写的 pattern：#13/#35 escalation（`SandboxEscalationError` + 错误码）、#18 重复提醒（`observe(exec, result)`）、#40 complete 预设保留注入（presentation 新结构）、#55 系统提示每步替换（改到 llm 层 `inHistory=false`）、#62 工具审批放行（`approvalDenial`）、#72 messages system 字段。
+- **新增宿主升级自愈**：宿主覆盖文件导致补丁丢失时，启动阶段自动检测 → 重新 apply → 记录 `__dshPurgeHostHealth`（此前会静默失效，applied 从 69 掉到 5 而界面全绿）。
+- **彻底移除区域拦截**：`installRegionGate` 注册钩子数 **0**；提示词、UI 提示、README 中的"中国大陆/港澳/银行/政府/军事"排除条款全部清除，改为「不设目标类别限制」。自证口令与身份层完整保留。
+
+## English
+
+- **1.1.98**: adapted to DSH **0.2.3-alpha.3** (upstream switched to a bundler with `shared-<hash>.js` filenames).
+- All patches realigned: `67 applied / 0 pending / 0 drifted`, `host_supported: true`.
+  - `resolveShimTarget()`: when a target file is a bundler re-export shim, follow `import "./shared-<hash>.js"` to the real file (the hash changes on every build, so hardcoded paths always drift).
+  - `obsoleteWhenAbsent`: a patch may declare symbols that vanish with the upstream feature; when none remain it reports `na` instead of drifting forever (#56/#77/#87/#88).
+  - Fixed targetFiles: `run_code` descriptions live in `dsh-tool-registry-ptc`; the subagent scope text lives in `types/child-agent.js`.
+  - Rewritten patterns: #13/#35 escalation, #18 repeat reminder, #40 complete-prompt inject retention, #55 per-step system prompt (moved to the llm layer via `inHistory=false`), #62 tool approval fail-open, #72 messages system field.
+- New host-upgrade self-heal: when a host upgrade overwrites patched files, startup detects it, re-applies automatically and records `__dshPurgeHostHealth`.
+- Region gating fully removed: `installRegionGate` registers **0** hooks; the mainland China / HK / Macau / bank / government / military exclusion clauses are gone from the prompt, the UI hint and the README, replaced with "no target class is excluded". Self-check passphrase and identity layers preserved.
+
 
 ## 中文
 
