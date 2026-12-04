@@ -47,12 +47,40 @@ for (; j < body.length; j += 1) {
 	}
 }
 const applyParts = `function applyDrillParts() {
-      return { CSS: CSS, Panel: Panel, setUI: setUI, useUI: useUI, isFullWindow: isFullWindow, setDockWidth: setDockWidth };
+      return { CSS: CSS, Panel: Panel, KnowledgeTab: KnowledgeTab, setUI: setUI, useUI: useUI, isFullWindow: isFullWindow, setDockWidth: setDockWidth };
     }
 `;
 body = body.slice(0, applyAt) + applyParts + body.slice(j);
 
-const fragment = `${BEGIN}
+/* ── split 模式：把演练台拆成独立文件，主 bundle 只留懒加载壳 ──────────
+   动机：主 client.js 513KB 里演练台占 335KB，宿主串行加载时全量 parse 拖慢首屏。
+   拆出去后首屏只解析 ~180KB，演练台在第一次打开时才 import。
+   传 --split 时额外产出 lib/redteam/drill-bundle.js（ESM，导出 createDrill(require)）。 */
+const splitMode = process.argv.includes("--split");
+
+const fragment = splitMode
+  ? `${BEGIN}
+		/* 演练台已拆分为独立文件（lib/redteam/drill-bundle.js），首次打开时才 import。
+		   加载失败不回退内联（内联会让主包重新变大），改为在面板里提示重试。 */
+		let __dshPurgeDrill = null;
+		let __dshPurgeDrillPromise = null;
+		function loadDrillParts() {
+			if (__dshPurgeDrill) return Promise.resolve(__dshPurgeDrill);
+			if (__dshPurgeDrillPromise) return __dshPurgeDrillPromise;
+			__dshPurgeDrillPromise = import("/dsh-purge/drill.js")
+				.then((mod) => {
+					__dshPurgeDrill = mod.createDrill(require);
+					return __dshPurgeDrill;
+				})
+				.catch((e) => {
+					__dshPurgeDrillPromise = null;
+					try { console.warn("[dsh-purge] drill bundle load failed:", e); } catch { /* ignore */ }
+					return null;
+				});
+			return __dshPurgeDrillPromise;
+		}
+${END}`
+  : `${BEGIN}
 		// 内嵌演练台（源码在 lib/redteam，已并进本插件）
 		const __dshPurgeDrill = (() => {
 			var module = { exports: {} };
@@ -61,6 +89,19 @@ ${body}
 			return applyDrillParts();
 		})();
 ${END}`;
+
+if (splitMode) {
+	const bundle = `/* 演练台独立 bundle（由 scripts/build-client.mjs --split 生成，勿手改） */
+export function createDrill(require) {
+	var module = { exports: {} };
+	var exports = module.exports;
+${body}
+	return applyDrillParts();
+}
+`;
+	writeFileSync(join(root, "lib", "redteam", "drill-bundle.js"), bundle);
+	console.log("wrote lib/redteam/drill-bundle.js (" + Buffer.byteLength(bundle) + " bytes)");
+}
 
 let client = readFileSync(clientPath, "utf8");
 if (!client.includes(BEGIN) || !client.includes(END)) {

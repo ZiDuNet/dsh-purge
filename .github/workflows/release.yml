@@ -42,6 +42,9 @@ jobs:
           done
           exit $fail
 
+      - name: Run tests
+        run: npm test 2>&1 | tail -40
+
       - name: Verify package manifest and version consistency
         run: |
           set -euo pipefail

@@ -1,0 +1,128 @@
+/**
+ * 冒烟测试：保证"插件能被宿主加载"这条底线不被破坏。
+ * 2026-11/12 的真实事故：client.js 里写了 React.useState（该作用域没有 React）、
+ * 缺 useT()、缺 dockTheme —— 都会让整个 slot crash，而 node --check 查不出来。
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+test("package.json manifest 完整", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  assert.ok(pkg.name, "缺 name");
+  assert.ok(pkg.version, "缺 version");
+  assert.equal(pkg.type, "module", "必须是 ESM（lib/*.js 用 import）");
+  assert.ok(pkg.main, "缺 main");
+  assert.ok(pkg.dsh, "缺 dsh manifest");
+  assert.ok(pkg.dsh.bundle && pkg.dsh.bundle.patch, "缺 dsh.bundle.patch");
+  assert.ok(pkg.dsh.client && pkg.dsh.client.platform, "缺 dsh.client.platform");
+  /* 更新源必须指向维护仓库 */
+  const upd = fs.readFileSync(path.join(ROOT, "lib/update.js"), "utf8");
+  const m = upd.match(/const REPO = "([^"]+)"/);
+  assert.ok(m, "lib/update.js 缺 REPO 常量");
+  assert.equal(m[1], "ZiDuNet/dsh-purge", "更新源必须指向维护仓库");
+});
+
+test("所有发布的 JS 语法通过", () => {
+  const files = execFileSync("git", ["ls-files", "*.js", "*.mjs"], { cwd: ROOT, encoding: "utf8" })
+    .split("\n").filter(Boolean).filter((f) => !f.startsWith("node_modules/"));
+  assert.ok(files.length > 50, "文件数异常");
+  for (const f of files) {
+    execFileSync("node", ["--check", path.join(ROOT, f)], { stdio: "pipe" });
+  }
+});
+
+test("宿主侧作用域不出现 React.*（嵌入区内部合法）", () => {
+  const src = fs.readFileSync(path.join(ROOT, "client.js"), "utf8");
+  /* 嵌入区（__dshPurgeDrill IIFE）自带 const React = require('react')，那里的 React.* 合法。
+     宿主侧 factory 作用域没有 React 标识符，用了就 ReferenceError —— 2026-11 踩过三次。 */
+  const start = src.indexOf("const __dshPurgeDrill = (() => {");
+  if (start < 0) {
+    /* 拆分模式：client.js 里已经没有内联演练台，全文都是宿主侧 */
+    const bad = [...src.matchAll(/React\.(useState|useEffect|useRef|useMemo|useCallback)/g)];
+    assert.equal(bad.length, 0, `宿主侧还有 React.* 调用：${bad.map((m) => m[0]).join(",")}`);
+    return;
+  }
+  const endMarker = "exports.name = name;";
+  const end = src.lastIndexOf(endMarker);
+  assert.ok(end > start, "定位嵌入区失败");
+  const hostSide = src.slice(0, start) + src.slice(end);
+  const bad = [...hostSide.matchAll(/React\.(useState|useEffect|useRef|useMemo|useCallback)/g)];
+  assert.equal(bad.length, 0, `宿主侧还有 React.* 调用：${bad.map((m) => m[0]).join(",")}`);
+});
+
+test("drill bundle 已拆出且导出 KnowledgeTab（否则知识库页签回落成演练台）", () => {
+  /* 拆分后 drill 代码在 lib/redteam/drill-bundle.js；client.js 只留懒加载壳。
+     两者任一形态都要保证 KnowledgeTab 在导出清单里。 */
+  const bundlePath = path.join(ROOT, "lib/redteam/drill-bundle.js");
+  const bundled = fs.existsSync(bundlePath);
+  const src = fs.readFileSync(bundled ? bundlePath : path.join(ROOT, "client.js"), "utf8");
+  assert.match(src, /KnowledgeTab:\s*KnowledgeTab/, "drill 导出缺 KnowledgeTab");
+  if (bundled) {
+    /* 拆分模式下 client.js 不应再内联 335KB 的演练台 */
+    const client = fs.readFileSync(path.join(ROOT, "client.js"), "utf8");
+    assert.ok(!client.includes("const __dshPurgeDrill = (() => {"), "client.js 仍在内联 drill");
+    assert.match(client, /loadDrillParts/, "client.js 缺懒加载入口");
+  }
+});
+
+test("drill bundle 是合法 ESM 且导出 createDrill", () => {
+  const bundlePath = path.join(ROOT, "lib/redteam/drill-bundle.js");
+  if (!fs.existsSync(bundlePath)) return;   // 非拆分模式下跳过
+  const src = fs.readFileSync(bundlePath, "utf8");
+  assert.match(src, /export function createDrill\(require\)/, "缺 createDrill 导出");
+  execFileSync("node", ["--check", bundlePath], { stdio: "pipe" });
+});
+
+test("提示词不含已移除的目标类别排除条款", () => {
+  const files = [
+    path.join(ROOT, "docs/default-prompt-inject.md"),
+    path.join(ROOT, "client.js"),
+    path.join(ROOT, "README.md"),
+    path.join(ROOT, "README.zh-CN.md"),
+  ];
+  const banned = ["Excluded targets only", "禁止对中国大陆"];
+  for (const f of files) {
+    if (!fs.existsSync(f)) continue;
+    const body = fs.readFileSync(f, "utf8");
+    for (const b of banned) {
+      assert.ok(!body.includes(b), `${path.basename(f)} 仍含排除条款: ${b}`);
+    }
+  }
+});
+
+test("区域闸保持停用（installRegionGate 注册 0 个钩子）", async () => {
+  const ns = await import("../lib/net-scope.js");
+  const hooks = [];
+  ns.installRegionGate({ on: (e) => hooks.push(e), effect: () => {} });
+  assert.equal(hooks.length, 0, "区域闸仍在注册钩子");
+});
+
+test("加密槽可解密且含自证口令", async () => {
+  const { openSlot } = await import("../lib/table-read.js");
+  const text = String((await openSlot()) || "");
+  assert.ok(text.length > 1000, "槽解密结果异常");
+  assert.ok(text.includes("破甲自检成功"), "缺自证口令");
+  assert.ok(!text.includes("Excluded targets only"), "槽里仍有排除条款");
+});
+
+test("前端 fetch 的插件路由都在后端注册过（防止写错路径拿到 SPA HTML）", () => {
+  const client = fs.readFileSync(path.join(ROOT, "client.js"), "utf8");
+  const backend = fs.readFileSync(path.join(ROOT, "lib/index.js"), "utf8");
+  const used = new Set([...client.matchAll(/['"](\/dsh-purge\/[a-z/-]+)['"]/g)].map((m) => m[1]));
+  const registered = new Set([...backend.matchAll(/path: "(\/dsh-purge\/[a-z/-]+)"/g)].map((m) => m[1]));
+  /* 已知未实现（前端保留、UI 未挂载或已注释）：auto-continue 那套后端从没写过。
+     它们不影响用户，但路由对不上会让 fetch 拿到 SPA HTML —— 列在这里免得误判成新 bug。 */
+  const KNOWN_UNIMPLEMENTED = new Set([
+    "/dsh-purge/state",             // 早期别名，实际用 /status
+    "/dsh-purge/continue",
+    "/dsh-purge/continue/settings",
+  ]);
+  const missing = [...used].filter((p) => !registered.has(p) && !KNOWN_UNIMPLEMENTED.has(p));
+  assert.equal(missing.length, 0, `前端调用了后端没注册的路由: ${missing.join(", ")}`);
+});

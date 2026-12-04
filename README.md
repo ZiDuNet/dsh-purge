@@ -14,6 +14,7 @@
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| `1.1.99-m10` | 2026-12-05 | 工程化收口：25 个测试+CI 门禁、健康徽标、patch:doctor、客户端 513→264KB、定时器可见性降频、知识库回填约束、core.js 9200→5233 行拆分 |
 | `1.1.98-m9` | 2026-12-05 | 适配宿主 0.2.3-alpha.3：打包器 hash 文件名动态解析、6 条补丁重对齐、宿主升级自愈、区域拦截与排除条款彻底移除 |
 | `1.1.97-m8` | 2026-11-21 | 适配宿主 0.2.2-rc.5：修 6 条漂移补丁（escalation/审批/重复提醒）+ 新增 obsoleteWhenAbsent 判定 + 版本白名单 |
 | `1.1.95-m7` | 2026-11-08 | 官方「设置→插件」页签（版本+检测更新+更新按钮）；更新通道 ref master→main 修复；CI 校验强化 |
@@ -54,7 +55,7 @@
 </p>
 
 <p align="center">
-  <a href="README.zh-CN.md">中文</a> | <a href="README.md.en-archive">English（原说明存档）</a> | <a href="README.ja.md">日本語</a>
+  <a href="README.md">中文</a> | <a href="README.md.en-archive">English（原说明存档）</a> | <a href="README.ja.md">日本語</a> | <a href="release-notes.md">更新说明</a>
 </p>
 
 ## 团队说明

@@ -1,0 +1,98 @@
+/**
+ * 补丁引擎黄金样本测试。
+ * 覆盖 2026-11/12 两次宿主升级踩过的真实坑：
+ *   · pattern 失配要判 drifted 而不是静默绿
+ *   · obsoleteWhenAbsent：功能被上游移走 → na
+ *   · re-export 垫片 → 顺 import 找到真文件
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const core = await import("../lib/core.js");
+
+test("filePatchOutcome: 已打上 → applied", () => {
+  const patch = { id: 1, replacements: [{ pattern: "AAA", replace: "BBB" }], markers: ["[dsh-purge] x"] };
+  assert.equal(core.filePatchOutcome("/* [dsh-purge] x */ BBB", patch, ""), "applied");
+});
+
+test("filePatchOutcome: 原文还在 → pending", () => {
+  const patch = { id: 2, replacements: [{ pattern: "AAA", replace: "BBB" }], markers: ["[dsh-purge] y"] };
+  assert.equal(core.filePatchOutcome("prefix AAA suffix", patch, ""), "pending");
+});
+
+test("filePatchOutcome: 原文没了也没 marker → drifted", () => {
+  const patch = { id: 3, replacements: [{ pattern: "AAA", replace: "BBB" }], markers: ["[dsh-purge] z"] };
+  assert.equal(core.filePatchOutcome("official changed the wording", patch, ""), "drifted");
+});
+
+test("filePatchOutcome: obsoleteWhenAbsent 全缺失 → obsolete", () => {
+  const patch = {
+    id: 900,   // 避开 4/5/11/12/25/26：这些 id 在引擎里是 soft-settle 硬编码
+    replacements: [{ pattern: "AAA", replace: "BBB" }],
+    markers: ["[dsh-purge] w"],
+    obsoleteWhenAbsent: ["functionWidget", "widgetHelper"],
+  };
+  assert.equal(core.filePatchOutcome("completely different source", patch, ""), "obsolete");
+});
+
+test("filePatchOutcome: obsoleteWhenAbsent 命中一个 → 仍是 drifted", () => {
+  const patch = {
+    id: 901,   // 同上
+    replacements: [{ pattern: "AAA", replace: "BBB" }],
+    markers: ["[dsh-purge] v"],
+    obsoleteWhenAbsent: ["functionWidget", "widgetHelper"],
+  };
+  assert.equal(core.filePatchOutcome("functionWidget still exists here", patch, ""), "drifted");
+});
+
+test("isReexportShim: 识别打包器垫片", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shim-"));
+  const shim = path.join(dir, "pipeline.js");
+  fs.writeFileSync(shim, 'import { a } from "./shared-abc123.js";\nexport { a };\n');
+  const real = path.join(dir, "real.js");
+  fs.writeFileSync(real, "export function real() { return 1; }\n");
+  assert.equal(core.isReexportShim(shim), true);
+  assert.equal(core.isReexportShim(real), false);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("resolveShimTarget: 顺 import 找到 hash 真文件", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shim2-"));
+  const shim = path.join(dir, "pipeline.js");
+  const real = path.join(dir, "shared-xyz789.js");
+  fs.writeFileSync(shim, 'import { a } from "./shared-xyz789.js";\nexport { a };\n');
+  fs.writeFileSync(real, "export const a = 1;\n");
+  assert.equal(core.resolveShimTarget(shim), real);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("HOST_TARGETS 读自 package.json，且与 dshTarget 一致", () => {
+  const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.ok(core.HOST_TARGETS.length > 0, "dshTargets 不能为空");
+  assert.equal(core.HOST_TARGET, pkg.dshTarget);
+  assert.ok(core.HOST_TARGETS.includes(pkg.dshTarget));
+});
+
+test("parseHostVersion: 解析预发布版本", () => {
+  const v = core.parseHostVersion("0.2.3-alpha.3");
+  assert.equal(v.major, 0);
+  assert.equal(v.minor, 2);
+  assert.equal(v.patch, 3);
+  assert.deepEqual(v.pre, ["alpha", "3"]);
+});
+
+test("所有补丁：id 唯一、有 file、有可执行的替换定义", () => {
+  const ids = new Set();
+  for (const p of core.ALL_PATCHES) {
+    assert.ok(!ids.has(p.id), `重复 id: ${p.id}`);
+    ids.add(p.id);
+    assert.ok(p.file, `#${p.id} 缺 file`);
+    /* 两种合法形态：replacements[] 数组，或 patterns[] + replace 单值 */
+    const hasReps = Array.isArray(p.replacements) && p.replacements.length > 0;
+    const hasPatterns = Array.isArray(p.patterns) && p.patterns.length > 0 && typeof p.replace === "string";
+    assert.ok(hasReps || hasPatterns, `#${p.id} 既没有 replacements 也没有 patterns+replace`);
+  }
+});
