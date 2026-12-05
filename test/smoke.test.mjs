@@ -63,12 +63,12 @@ test("drill bundle 已拆出且导出 KnowledgeTab（否则知识库页签回落
   const bundled = fs.existsSync(bundlePath);
   const src = fs.readFileSync(bundled ? bundlePath : path.join(ROOT, "client.js"), "utf8");
   assert.match(src, /KnowledgeTab:\s*KnowledgeTab/, "drill 导出缺 KnowledgeTab");
-  if (bundled) {
-    /* 拆分模式下 client.js 不应再内联 335KB 的演练台 */
-    const client = fs.readFileSync(path.join(ROOT, "client.js"), "utf8");
-    assert.ok(!client.includes("const __dshPurgeDrill = (() => {"), "client.js 仍在内联 drill");
-    assert.match(client, /loadDrillParts/, "client.js 缺懒加载入口");
-  }
+  /* 拆分与内联都合法，但必须自洽：有 bundle 就不该再内联，内联就不该留 bundle。
+     2026-12-05：拆分方案因宿主 web 鉴权拦截 /dsh-purge/drill.js（401）而回退为内联。 */
+  const client = fs.readFileSync(path.join(ROOT, "client.js"), "utf8");
+  const inline = client.includes("const __dshPurgeDrill = (() => {");
+  if (bundled && !inline) assert.match(client, /loadDrillParts/, "拆分模式缺懒加载入口");
+  if (inline) assert.ok(!bundled, "内联模式下不应残留 drill-bundle.js（会 404 且徒增体积）");
 });
 
 test("drill bundle 是合法 ESM 且导出 createDrill", () => {
@@ -148,4 +148,35 @@ test("installBundledSkills 会同步子目录素材库（不只是平铺 .md）"
   assert.ok(Array.isArray(r.dirs), "报告应含 dirs");
   assert.ok(r.dirs.includes("hack-skills"), "应同步 hack-skills");
   assert.ok(r.dirs.includes("yak-skills"), "应同步 yak-skills");
+});
+
+test("h 不被遮蔽：组件里不得声明名为 h 的局部变量", () => {
+  /* 2026-12-05 的真实事故：PromptHealthBadge 里写了 const [h, setH] = useState(null)，
+     把 react.createElement 的别名 h 遮蔽成状态对象，h(...) 直接 TypeError，
+     整个 shell.overlay slot 崩溃 → 破甲控制台与侧栏菜单全部消失。
+     node --check 查不出来，只能靠这条静态规则。 */
+  for (const f of ["client.js"]) {
+    const src = fs.readFileSync(path.join(ROOT, f), "utf8");
+    const lines = src.split("\n");
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      /* 允许唯一的定义：const h = react.createElement; */
+      if (/^\s*const h = react\.createElement;\s*$/.test(line)) continue;
+      if (/^\s*(const|let|var)\s*\[\s*h\s*,/.test(line)) {
+        assert.fail(`${f}:${i + 1} 声明了名为 h 的状态变量，会遮蔽 createElement 别名: ${line.trim()}`);
+      }
+      if (/^\s*(const|let|var)\s+h\s*=/.test(line)) {
+        /* 允许几何计算里的 h（height），但那种文件位置不得同时调用 h( */
+        const rest = lines.slice(i, i + 20).join("\n");
+        assert.ok(!/\bh\s*\(/.test(rest), `${f}:${i + 1} 局部 h 与 h(...) 调用共存，会 TypeError: ${line.trim()}`);
+      }
+    }
+  }
+});
+
+test("h( 与 h. 不混用（h 只能是 createElement）", () => {
+  const src = fs.readFileSync(path.join(ROOT, "client.js"), "utf8");
+  /* 抓 h.xxx 形式的属性访问，排除 h('...') 调用与合法变量名（shape/width/hash 等） */
+  const hits = [...src.matchAll(/(?<![A-Za-z0-9_$.])h\.(level|applied|total|drifted|pending|supported|host)\b/g)];
+  assert.equal(hits.length, 0, `client.js 里出现 h.${hits[0] ? hits[0][1] : ""} 形式的状态访问，说明 h 又被当对象用了`);
 });

@@ -1,4 +1,40 @@
-# 1.2.0
+# 1.2.1
+
+## 中文
+
+- 版本 **1.2.1**：**紧急修复** —— 1.1.99 引入的 `h` 变量遮蔽导致破甲控制台与侧栏菜单整体消失。
+
+### 根因
+`PromptHealthBadge` 里写了 `const [h, setH] = useState(null)`，把 `h`（`react.createElement` 的别名）遮蔽成了状态对象。模板里 `h('button', ...)` 于是抛 `TypeError: h is not a function`，**整个 `shell.overlay` slot 崩溃** —— React 错误边界把 dock 一起吃掉，侧栏入口也连带失效。
+
+`node --check` 查不出来（语法完全合法），`npm test` 当时只做文本检查也漏掉了。
+
+### 修复
+- 状态变量改名为 `info` / `setInfo`。
+- **新增 2 项防护测试**：
+  - 组件内禁止声明名为 `h` 的状态变量；`const h = ...` 与 `h(...)` 调用不得共存。
+  - 禁止 `h.level` / `h.applied` 这类把 `h` 当对象的属性访问。
+- drill 懒加载回退为内联：宿主的 web 鉴权层会拦截 `/dsh-purge/drill.js`（401），动态 import 在浏览器里表现为 404。**513→264KB 的拆包优化撤回**，等功能路由确认可用再重做。`lib/redteam/drill-bundle.js` 从仓库移除。
+- 顺手修 `visibleInterval` 的清理：返回的是停止函数，原先几处仍用 `clearInterval(handle)` 导致定时器泄漏，统一改为 `stopTimer()`。
+
+### 保持不变的优化（1.1.99 的其余部分）
+补丁健康徽标、`patch:doctor`、29 项测试 + CI 门禁、知识库回填约束、schema `user_version`、core.js 9200→5233 行拆分、文档去重 —— 全部保留且实测正常。
+
+## English
+
+- **1.2.1**: **hotfix** — a shadowed `h` introduced in 1.1.99 made the dock and the sidebar entry disappear entirely.
+
+### Root cause
+`PromptHealthBadge` declared `const [h, setH] = useState(null)`, shadowing `h` (the `react.createElement` alias) with a state object. `h('button', ...)` then threw `TypeError: h is not a function` and **the whole `shell.overlay` slot crashed**, taking the dock and the sidebar entry with it. `node --check` cannot catch this (the syntax is valid).
+
+### Fixed
+- State renamed to `info` / `setInfo`.
+- Two new guard tests: forbid a local `h` state variable; forbid `h.<field>` object-style access.
+- Drill lazy-loading reverted to inline: the host's web auth layer rejects `/dsh-purge/drill.js` (401), surfacing as 404 in the browser. The 513→264KB split is withdrawn and `drill-bundle.js` removed from the repo.
+- `visibleInterval` cleanup fixed (it returns a stop function; several call sites still used `clearInterval`).
+
+All other 1.1.99 improvements are retained and verified working.
+
 
 ## 中文
 
