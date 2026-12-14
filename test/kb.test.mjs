@@ -16,6 +16,14 @@ function mkStore() {
   return { dir, store };
 }
 
+function cleanupStore(store, dir) {
+  try {
+    store.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 test("poc 增删改查闭环", async () => {
   const { dir, store } = mkStore();
   const call = (op, extra = {}) => {
@@ -37,7 +45,7 @@ test("poc 增删改查闭环", async () => {
   const updated = await call("pocUpdate", { code: "test-1", patch: { verified: true, verified_note: "ok" } });
   assert.ok(updated && updated.ok !== false, "pocUpdate 应成功");
 
-  fs.rmSync(dir, { recursive: true, force: true });
+  cleanupStore(store, dir);
 });
 
 test("pocSave 幂等：同 code 不重复计数", async () => {
@@ -51,7 +59,7 @@ test("pocSave 幂等：同 code 不重复计数", async () => {
   const stats = await call("pocStats");
   const total = (stats && stats.stats && stats.stats.total) || 0;
   assert.equal(total, 1, "同 code 只应有一条");
-  fs.rmSync(dir, { recursive: true, force: true });
+  cleanupStore(store, dir);
 });
 
 test("schema 迁移可重复执行（幂等）", async () => {
@@ -64,7 +72,7 @@ test("schema 迁移可重复执行（幂等）", async () => {
     schema.migrateKnowledge(db);
   }
   assert.ok(true);
-  fs.rmSync(dir, { recursive: true, force: true });
+  cleanupStore(store, dir);
 });
 
 test("dispatch 对未知 op 返回 ok:false 而不是抛错", () => {
@@ -72,7 +80,7 @@ test("dispatch 对未知 op 返回 ok:false 而不是抛错", () => {
   const r = storeCore.dispatch(store, { op: "__no_such_op__" });
   assert.equal(r && r.ok, false);
   assert.match(String(r && r.error), /未知操作/);
-  fs.rmSync(dir, { recursive: true, force: true });
+  cleanupStore(store, dir);
 });
 
 test("得分规则：25 个得分点，code 唯一", async () => {

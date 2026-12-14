@@ -20,10 +20,10 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const core = await import(path.join(ROOT, "lib/core.js"));
+const core = await import(pathToFileURL(path.join(ROOT, "lib/core.js")).href);
 
 const argv = process.argv.slice(2);
 const onlyId = (() => {

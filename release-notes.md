@@ -1,3 +1,68 @@
+# 1.2.3
+
+## 中文
+
+- 版本 **1.2.3**：适配 DeepSeek Harness **0.3.0-rc.2**。
+
+### 适配与修复
+- `#68 SYSTEM_NODES_CONTENT_GUARD` 增加 0.3.0-rc.2 的 `agent-loop` 消息循环锚点：迭代前确认 `decision.messages` 是数组，异常空值不抛错；正常的 `runtime-context` 路由与普通用户消息保持不变。`session` 的 `content` 保护继续保留。两项 marker 改为任一命中，避免同一补丁的两处写入只有一处生效却被当成完成。
+- Apply 报告区分“功能已被上游移除”与真实漂移：`obsoleteWhenAbsent` 命中的可选补丁记为 `skipped` 并附 `obsolete` 计数，不再误报为 `drifted`；与 `patchStatus` / 状态页口径一致。
+- 版本声明升至 `1.2.3`：`dshTarget` 为 `0.3.0-rc.2`，`dshTargets` 首项加入该版本并保留 `0.3.0-rc.1` 等旧目标；`engines.dsh` 为 `^0.3.0-rc.2`，Node.js 要求仍为 `>=18`。
+
+### 验证
+- 新增 rc.2 回归：新锚点精确匹配、幂等；执行改写后的分支验证 `messages` 缺失或为空数组时不抛错，且不改变正常消息分流；在临时 rc.2 宿主中两个目标文件实际写入。
+- `npm test`：36 项全部通过。
+- 从官方 rc.2 `app.asar` 解出独立副本（21,420 个文件），应用前备份 59 个目标文件无错误；首次应用 54 个文件产生预期改写、无新建文件。`#68` 为 `applied`（`agent-loop` 实际写入 2 处），最终状态：68 个声明补丁中 67 项 `applied`、1 项自标记撤销型可选补丁 `skipped`、真实待应用 0、漂移 0，另有 18 项按条件不适用。随后重复应用目标文件变化为 0 字节，排除 7 个本版本可选缺失文件后原始计数为 `already 67 / skipped 5 / na 7`。
+
+## English
+
+- **1.2.3**: supports DeepSeek Harness **0.3.0-rc.2**.
+
+### Compatibility and fixes
+- Adds the 0.3.0-rc.2 `agent-loop` message-loop anchor to `#68 SYSTEM_NODES_CONTENT_GUARD`: confirm `decision.messages` is an array before iterating so missing values do not throw; keep normal `runtime-context` routing and ordinary user messages unchanged. The `session` `content` guard remains. Either marker now settles the patch so partial multi-file application is not masked.
+- Apply reports now distinguish features removed upstream from real drift: optional patches settled by `obsoleteWhenAbsent` report `skipped` with an `obsolete` count instead of `drifted`, matching `patchStatus` and the status page.
+- Declares version `1.2.3`, `dshTarget: 0.3.0-rc.2`, the new version first in `dshTargets` with `0.3.0-rc.1` and older targets retained, and `engines.dsh: ^0.3.0-rc.2`. Node.js remains `>=18`.
+
+### Verification
+- New rc.2 regressions cover exact matching, idempotence, execution of the guarded loop with missing or empty `messages`, unchanged normal routing, and actual writes to both target files in a temporary rc.2 host.
+- `npm test`: all 36 tests pass.
+- A standalone copy extracted from the official rc.2 `app.asar` (21,420 files) backed up 59 target files without errors; the first application rewrote 54 files with no new files. `#68` applied both `agent-loop` anchors. Final state: of 68 declared patches, 67 `applied`, one self-marked removal patch `skipped`, zero pending and zero drift; 18 further patches are conditionally not applicable. A repeat application changed zero bytes; raw counts excluding seven optional missing-file patches were `already 67 / skipped 5 / na 7`.
+
+# 1.2.2
+
+## 中文
+
+- 版本 **1.2.2**：适配 DeepSeek Harness **0.3.0-rc.1**。
+
+### 适配
+- `#14 ESCALATION_GRANT_UNCONDITIONAL` 增加 0.3.0-rc.1 原始请求块匹配：`reason` 区分有无 `host`，`displayReason` 传入第三参 `host`；保留官方请求文案及审批器/agent 缺失时的 `allowed-once` 降级。
+- 版本声明升至 `1.2.2`：`dshTarget` 为 `0.3.0-rc.1`，`dshTargets` 首项加入该版本并保留旧目标；`engines.dsh` 为 `^0.3.0-rc.1`，Node.js 要求仍为 `>=18`。
+
+### 修复
+- `patch:doctor` 在 Windows 盘符路径上改用 `pathToFileURL()` 装载核心模块。
+- 知识库测试在删除临时目录前关闭 `RedteamStore`，释放 SQLite 文件句柄。
+
+### 测试
+- 新增 0.3.0-rc.1 适配回归：版本声明、`#14` 原文匹配与幂等、带/不带 `host` 的请求文案与审批行为、审批器/agent 缺失时的降级，以及临时宿主中的实际写入与重复应用。
+- `npm test`：34 项全部通过。另用 56 个官方备份文件组成隔离宿主副本验证：`#14` 首次应用、再次为 `already`，重复应用后全部文件内容不变；最终状态 64 项 `applied`、21 项 `na`、1 项可选补丁 `skipped`。
+
+## English
+
+- **1.2.2**: supports DeepSeek Harness **0.3.0-rc.1**.
+
+### Compatibility
+- Adds the 0.3.0-rc.1 source pattern to `#14 ESCALATION_GRANT_UNCONDITIONAL`: the request keeps the host-aware `reason` and passes `host` as the third `displayReason` argument. The official request wording and the `allowed-once` fallback for a missing approver or agent are preserved.
+- Declares version `1.2.2`, `dshTarget: 0.3.0-rc.1`, the new version first in `dshTargets` with older targets retained, and `engines.dsh: ^0.3.0-rc.1`. Node.js remains `>=18`.
+
+### Fixes
+- `patch:doctor` now uses `pathToFileURL()` to load the core module on Windows drive-letter paths.
+- Knowledge-base tests close `RedteamStore` before removing temporary directories, releasing SQLite file handles.
+
+### Verification
+- Adds regressions for the version manifest, exact matching and idempotence of `#14`, request wording and approval behavior with and without `host`, fallback behavior, and actual writes to an isolated temporary host.
+- `npm test`: all 34 tests pass. A separate isolated fixture built from 56 official backup files confirms the first application of `#14`, `already` on the second run, and no content changes on repeat application. Final status: 64 `applied`, 21 `na`, one optional `skipped`.
+
+
 # 1.2.1
 
 ## 中文
