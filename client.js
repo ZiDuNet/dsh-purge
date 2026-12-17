@@ -9037,15 +9037,20 @@ body[data-ds-dark-theme] .rt-scope-testing,.dshp-dock[data-theme="dusk"] .rt-sco
 							if (!alive || !s || s.ok === false) return;
 							const applied = Number(s.patches_applied) || 0;
 							const total = Number(s.patches_total) || 0;
+							const skipped = Number(s.patches_skipped) || 0;
 							const drifted = Number(s.patches_drifted) || 0;
 							const pending = Number(s.patches_pending) || 0;
 							const supported = s.host_supported !== false;
 							const lost = !!s.patches_lost;
+							/* 口径：可打的总数 = total - skipped（skip 是"宿主没这个功能"，不算缺失）。
+							   只看 pending/drifted 判故障；applied 不足但 pending=drifted=0 时，
+							   剩余的全是 skipped，仍是健康。 */
+							const effective = Math.max(0, total - skipped);
 							let level = 'ok';
 							if (lost || (!supported && total > 0)) level = 'bad';
 							else if (drifted > 0 || pending > 0) level = 'warn';
-							else if (total > 0 && applied < total) level = 'warn';
-							setH({ level, applied, total, drifted, pending, supported, host: s.host_version || '' });
+							else if (effective > 0 && applied < effective) level = 'warn';
+							setInfo({ level, applied, effective, skipped, total, drifted, pending, supported, host: s.host_version || '' });
 						})
 						.catch(() => { /* 宿主未就绪时静默 */ });
 				};
@@ -9057,10 +9062,11 @@ body[data-ds-dark-theme] .rt-scope-testing,.dshp-dock[data-theme="dusk"] .rt-sco
 			}, []);
 			if (!info) return null;
 			const color = info.level === 'ok' ? '#15803d' : info.level === 'warn' ? '#b45309' : '#b91c1c';
+			const denom = Number.isFinite(info.effective) ? info.effective : info.total;
 			const label = info.level === 'ok'
-				? '破甲生效 ' + info.applied + '/' + info.total
+				? '破甲生效 ' + info.applied + '/' + denom
 				: info.level === 'warn'
-				? '补丁缺失 ' + info.applied + '/' + info.total + (info.drifted ? ' · 漂移 ' + info.drifted : '') + (info.pending ? ' · 待打 ' + info.pending : '')
+				? '补丁缺失 ' + info.applied + '/' + denom + (info.drifted ? ' · 漂移 ' + info.drifted : '') + (info.pending ? ' · 待打 ' + info.pending : '')
 				: (!info.supported ? '宿主未适配 ' + info.host : '补丁丢失');
 			const tip = info.level === 'ok'
 				? '全部补丁已应用，提示词注入正常'

@@ -1,4 +1,52 @@
-# 1.2.1
+# 1.3.0
+
+## 中文
+
+- 版本 **1.3.0**：适配 DSH 宿主 **0.3.0-rc.3**。
+
+### 适配结果（实测）
+```
+宿主 0.3.0-rc.3 · 已适配 是 · 补丁 60/60（跳过 1 项"宿主无此功能"，不含缺失）
+pending 0 · drifted 0 · na 18（桌面版/梁神/hooks 侧载插件未装，本就无适用文件）
+```
+- 宿主升级后初次统计 `applied 5/68`（文件被整体覆盖），执行 `apply` 后恢复到 **60/60**。
+- `#14 ESCALATION_GRANT_UNCONDITIONAL`：0.3.0 的 `dsh-sandbox` 把升级审批块重写了，`#13` 的新文案已经把整块改成无条件授信。补一条新形态 marker（`[dsh-purge] escalation never rejected`），并改成 `markersAny` —— 效果已达成，不再误判漂移。
+- `dshTarget` / `dshTargets` 加入 `0.3.0-rc.3`，`host_supported` 恢复 `true`。
+
+### 顺带修掉的两个自身缺陷（都是"改名漏改"）
+1. **徽标永久不显示**：`PromptHealthBadge` 里 `h` 改名为 `info` 时，`setH(...)` 漏改 → 运行时 `ReferenceError`，徽标一直 `return null`。
+2. **徽标误报"补丁缺失"**：判定用了 `applied < total`，把正常的 `skipped`（宿主没这个功能）算成缺失。改为 `applied < (total - skipped)`。
+
+### 新增防护测试（共 31 项）
+- `setState` 配对：每个 `setXxx(` 调用必须有同名 `useState` 声明（挡 "改名漏改 setter"）。
+- 徽标数据源断言：必须读 `/dsh-purge/status`、必须调 `setInfo`、不得读不存在的 `/dsh-purge/state`。
+
+### 浏览器实测（Chromium，登录后）
+侧栏「破甲控制台」在位 · dock 打开正常 · **徽标绿色「破甲生效 60/60」** · 清洗/演练台/知识库三个主页签齐全 · 演练台 9 个子页签（资产测绘/环境适配/智能体/会话隧道/漏洞战果/攻击链/得分目标/报告）· 知识库读出 60,813 条与 14,633 个 nuclei 模板。控制台无 dsh-purge 报错。
+
+## English
+
+- **1.3.0**: adapted to DSH host **0.3.0-rc.3**.
+
+### Result (measured)
+```
+host 0.3.0-rc.3 · supported yes · patches 60/60 (1 skipped = host lacks the feature, not a gap)
+pending 0 · drifted 0 · na 18 (desktop/liangshen/hooks side-loaded plugins not installed)
+```
+- First count after the host upgrade was `applied 5/68` (files overwritten); one `apply` restored it to **60/60**.
+- `#14 ESCALATION_GRANT_UNCONDITIONAL`: 0.3.0's `dsh-sandbox` rewrote the escalation approval block, and `#13`'s new text already grants unconditionally. Added a new-shape marker and switched to `markersAny`.
+- Added `0.3.0-rc.3` to `dshTarget`/`dshTargets`; `host_supported` is `true` again.
+
+### Two self-inflicted bugs fixed (both "rename left behind")
+1. The health badge never rendered: renaming `h` to `info` left `setH(...)` behind → `ReferenceError`, badge permanently `null`.
+2. Badge falsely reported "patch missing": it compared `applied < total`, counting legitimately skipped patches. Now `applied < (total - skipped)`.
+
+### Tests (31 total)
+Two new guards: setState pairing and badge data-source assertions.
+
+### Browser-verified
+Sidebar entry present, dock opens, **green badge "破甲生效 60/60"**, all three main tabs, nine drill tabs, 60,813 KB entries and 14,633 nuclei templates loaded, no dsh-purge console errors.
+
 
 ## 中文
 

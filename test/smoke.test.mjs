@@ -180,3 +180,27 @@ test("h( 与 h. 不混用（h 只能是 createElement）", () => {
   const hits = [...src.matchAll(/(?<![A-Za-z0-9_$.])h\.(level|applied|total|drifted|pending|supported|host)\b/g)];
   assert.equal(hits.length, 0, `client.js 里出现 h.${hits[0] ? hits[0][1] : ""} 形式的状态访问，说明 h 又被当对象用了`);
 });
+
+test("组件内 setState 配对：set 前缀调用必须有同名 useState 声明", () => {
+  /* 2026-12-17 的真实事故：PromptHealthBadge 把 h 改名成 info，
+     但漏改了 setH(...) → 运行时 ReferenceError，徽标永远拿不到数据。
+     node --check 查不出来（语法合法），必须靠符号配对检查。 */
+  const src = fs.readFileSync(path.join(ROOT, "client.js"), "utf8");
+  const declared = new Set([...src.matchAll(/\[\s*\w+\s*,\s*(set\w+)\s*\]\s*=\s*(?:React\.)?useState/g)].map((m) => m[1]));
+  const called = new Set([...src.matchAll(/(?<![\w$.])(set[A-Z]\w*)\s*\(/g)].map((m) => m[1]));
+  /* 排除宿主/其它模块提供的 setter 与常见非 state 名字 */
+  const ignored = /^set(Timeout|Interval|Immediate|Item|Attribute|Property|Value|SelectionRange|CustomValidity|PointerCapture)$/;
+  const missing = [...called].filter((n) => !declared.has(n) && !ignored.test(n)
+    && !new RegExp(`(?:function|const|let|var)\\s+${n}\\b`).test(src));
+  assert.equal(missing.length, 0, `调用了未声明的 setState: ${missing.join(", ")}`);
+});
+
+test("徽标数据源与状态页一致（都用存在的路由）", () => {
+  const src = fs.readFileSync(path.join(ROOT, "client.js"), "utf8");
+  const i = src.indexOf("function PromptHealthBadge()");
+  assert.ok(i > 0, "找不到 PromptHealthBadge");
+  const block = src.slice(i, i + 2500);
+  assert.ok(block.includes("/dsh-purge/status"), "徽标应读 /dsh-purge/status");
+  assert.ok(!block.includes("/dsh-purge/state"), "徽标不应读不存在的 /dsh-purge/state");
+  assert.ok(/setInfo\(/.test(block), "徽标必须调用 setInfo（改名后漏改 setH 会导致徽标永久空）");
+});
