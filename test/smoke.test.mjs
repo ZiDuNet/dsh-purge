@@ -204,3 +204,38 @@ test("徽标数据源与状态页一致（都用存在的路由）", () => {
   assert.ok(!block.includes("/dsh-purge/state"), "徽标不应读不存在的 /dsh-purge/state");
   assert.ok(/setInfo\(/.test(block), "徽标必须调用 setInfo（改名后漏改 setH 会导致徽标永久空）");
 });
+
+test("REA 按需启用条款存在且关键约束齐全", async () => {
+  /* 背景：rea 是 toolLoading:on-demand 的 MCP，268 个工具的 schema 一旦 load 就常驻，
+     不用的会话里白白吃上下文。策略写在能力协议段，必须逐条保留：
+     不预加载 / 先判断是否需要 / 最小加载 / 说明理由 / 纯讨论不加载。 */
+  const mod = await import("../lib/capability-protocol.js");
+  const text = mod.capabilityProtocolText({ enabled: true });
+  const required = [
+    "## REA (reverse-engineering MCP) — on-demand only",
+    "Never preload",
+    "Check first whether REA is needed at all",
+    "Load the minimum",
+    "Say why",
+    "needs **zero** REA tools",
+    "Non-qualifying",
+  ];
+  for (const k of required) {
+    assert.ok(text.includes(k), `能力协议缺 REA 约束: ${k}`);
+  }
+  /* 不能因为加条款把原有能力选用协议挤掉 */
+  assert.ok(text.includes("Capability selection by task (mandatory)"), "原有能力协议被覆盖");
+});
+
+test("REA 条款跟随 capabilityProtocol 开关（关掉时整段为空）", async () => {
+  const mod = await import("../lib/capability-protocol.js");
+  assert.equal(mod.capabilityProtocolText({ enabled: false }), "", "enabled:false 时应返回空串");
+});
+
+test("提示词不硬绑定 REA 工具名（避免诱导预加载）", async () => {
+  /* 只允许出现 load_tools 作为"不要调用"的反例，不得出现具体 rea 工具名（那会诱导模型去用） */
+  const mod = await import("../lib/capability-protocol.js");
+  const text = mod.capabilityProtocolText({ enabled: true });
+  const bait = ["mcp__rea__decompile", "mcp__rea__analyze_function", "mcp__rea__frida", "mcp__rea__adb"];
+  for (const b of bait) assert.ok(!text.includes(b), `不应出现具体 REA 工具名: ${b}`);
+});

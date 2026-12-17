@@ -1,4 +1,40 @@
-# 1.3.0
+# 1.3.1
+
+## 中文
+
+- 版本 **1.3.1**：在能力协议段加入 **REA 按需启用** 策略，压掉逆向 MCP 的常驻上下文开销。
+
+### 问题
+`rea` 是以 `toolLoading: on-demand` 挂载的 MCP：**目录是公布的，268 个工具的 schema 不是**。但每次 `mcp__rea__load_tools` 都会把具体工具 schema 注入当前会话，**并一直留到会话结束**。以前模型容易"顺便加载一批"，一次就是几万到几十万 token 的常驻开销。
+
+### 做法（只用提示词，不加开关、不动 MCP 挂载）
+在 `dshpg-capabilities`（能力选用协议）段新增一节 `## REA (reverse-engineering MCP) — on-demand only`，五个硬约束：
+
+1. **Never preload** —— 不许"以防万一"、"看看有什么"、会话一开始就 `load_tools`。
+2. **Check first whether REA is needed at all** —— `strings` / `file` / `readelf` / `objdump` / `grep` / YARA / 直接读源码 能答的，不用任何 MCP 工具。
+3. **Load the minimum** —— 只加载当下这一步要的那一个工具，不是整个工具族（先 `search_strings` 再 `decompile`，先 `inspect_binary_layout` 再开 Ghidra）。
+4. **Say why** —— 真加载时用一行说明这一步需要哪个 REA 能力。
+5. **纯逆向讨论需零工具** —— 讲手法、写 YARA、描述壳的原理，直接答，不加载。
+
+同时明确界定 **qualifying / non-qualifying**：只有反汇编、二进制/固件分析、APK/IPA/smali/Frida、脱壳/反调试/反虚拟机、DRM 与授权逻辑、崩溃转储、原生调用链、C2 协议复原这类算；Web 渗透、侦察、扫描、利用、写报告、插件维护一律不算。
+
+### 说明
+- 不改 `~/.dsh/cordis.patch.yml` 的 rea-mcp 配置，不改 `toolLoading: on-demand`，不动工具注册。
+- 跟随既有 `capabilityProtocol` 开关：关掉该配置时整段（含 REA 条款）一起为空。
+- 新增 3 项测试守护：条款关键约束不得删、跟随开关、不得写具体 REA 工具名（避免反向诱导）。
+
+## English
+
+- **1.3.1**: adds an **on-demand-only policy for REA** inside the capability-protocol section, cutting the reverse-engineering MCP's standing context cost.
+
+### Problem
+`rea` is mounted as `toolLoading: on-demand`: the catalog is advertised but its 268 tool schemas are not. Each `mcp__rea__load_tools` call injects concrete schemas **for the rest of the session**, so a casual preload costs tens to hundreds of thousands of tokens permanently.
+
+### Approach (prompt-only; no toggle, no MCP changes)
+New subsection `## REA (reverse-engineering MCP) — on-demand only` with five hard rules: never preload; check whether plain tools (`strings`/`file`/`readelf`/`objdump`/`grep`/YARA/source) already answer it; load the single minimal tool for the immediate step; state why; and treat pure RE discussion as needing zero REA tools. Explicit qualifying / non-qualifying task lists keep it from leaking into web pentest, recon, scanning, exploitation, reporting or plugin maintenance.
+
+No changes to the `rea-mcp` entry, `toolLoading`, or tool registration. The clause follows the existing `capabilityProtocol` switch. Three new guard tests.
+
 
 ## 中文
 
