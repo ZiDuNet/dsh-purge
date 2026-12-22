@@ -1,4 +1,54 @@
-# 1.3.1
+# 1.3.2
+
+## 中文
+
+- 版本 **1.3.2**：适配 DSH 宿主 **0.3.0-rc.4**（rc.4 已是 npm `latest`）。
+
+### 适配结果（实测）
+```
+宿主       : 0.3.0-rc.4
+已适配     : 是（host_supported: true）
+补丁       : 60/60（跳过 1 项"宿主无此功能"，不含缺失）
+pending 0 · drifted 0 · na 18
+```
+- 宿主升级后首次统计 `applied 5/68`（npm 覆盖整个包目录，补丁文件被重置），执行一次 `apply` 后恢复到 **60/60**，无一条需要改 pattern。
+- **rc.4 与 rc.3 的补丁面完全兼容**：无需新增 pattern、无需 `obsoleteWhenAbsent`、无 `missing_file`。
+- `dshTarget` → `0.3.0-rc.4`，`dshTargets` 保留 `0.3.0-rc.3` 及更早版本，老用户升级不受影响。
+
+### 验证内容
+- **59 个 targetFiles 键全部解析成功**，无包改名或缺失。
+- 插件依赖的宿主 API 全部在位：`system-prompt/assemble` 的 waterfall、`slots.inject` / `slots.register`、`tools.register`。`#40`（complete 预设保留注入）等锚定该处的补丁仍为 `applied`。
+- `patch:doctor` 输出：`✓ 没有漂移补丁`。
+
+### 浏览器实测（Chromium，登录后）
+侧栏「破甲控制台」在位 · dock 打开正常 · **徽标绿色「破甲生效 60/60」** · 清洗页 60/61（跳过 1）· 提示词 20/20 · 代码 34/34 · 工具 3/4 · 三个主页签与 9 个演练台页签齐全 · `/dsh-purge/status` 返回 `host 0.3.0-rc.4 / supported true / drifted 0`。
+
+### 顺带
+- 升级前已把宿主包与插件运行位分别备份（`/tmp/dsh-rc3-backup-*.tar.gz`、`/tmp/purge-131-backup.tar.gz`），可回滚。
+- 宿主安装时 `node-pty` / `koffi` 的原生安装脚本被 npm 的 `allowScripts` 策略拦下，已用 `--allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs` 补执行，避免终端功能缺原生模块。
+
+## English
+
+- **1.3.2**: adapted to DSH host **0.3.0-rc.4** (now the npm `latest`).
+
+### Result (measured)
+```
+host: 0.3.0-rc.4 · supported: true
+patches: 60/60 (1 skipped = host lacks the feature)
+pending 0 · drifted 0 · na 18
+```
+- The npm upgrade rewrote the whole package tree, so the first count was `applied 5/68`; one `apply` restored **60/60** with **zero pattern changes**.
+- **rc.4 is patch-surface compatible with rc.3**: no new patterns, no new `obsoleteWhenAbsent`, no `missing_file`.
+- `dshTarget` → `0.3.0-rc.4`; `dshTargets` keeps `0.3.0-rc.3` and older.
+
+### Verified
+All 59 `targetFiles` keys resolve; `system-prompt/assemble` waterfall, `slots.inject`/`slots.register`, `tools.register` all present; `patch:doctor` reports no drift.
+
+### Browser-verified
+Sidebar entry present, dock opens, green badge "破甲生效 60/60", clean page 60/61 (1 skipped), prompt 20/20, code 34/34, tools 3/4, all tabs present; `/dsh-purge/status` returns `host 0.3.0-rc.4 / supported true / drifted 0`.
+
+Also: backed up the host package and plugin before upgrading, and re-ran the blocked native install scripts (`node-pty`, `koffi`) so terminal support keeps its binaries.
+
 
 ## 中文
 
