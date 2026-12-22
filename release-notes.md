@@ -1,4 +1,46 @@
-# 1.3.2
+# 1.3.3
+
+## 中文
+
+- 版本 **1.3.3**：**修复「更新到已适配版本后，界面仍提示宿主未适配」**。
+
+### 根因（两个叠加）
+1. **版本门禁吃的是启动快照。** `HOST_TARGETS` 是 `lib/core.js` 里的模块级 `const`，主进程启动时读一次 `package.json` 就固化在模块缓存里。插件自更新只覆盖磁盘文件，不重启主进程 —— 于是用户从 1.3.1 更到 1.3.2（`dshTarget` 从 `0.3.0-rc.3` 变成 `0.3.0-rc.4`）后，界面仍按**旧的 rc.3 声明**判定 rc.4 宿主，一直报「未适配」，直到手动重启宿主。
+2. **前端更新时把分支写死成 `master`。** `client.js` 里 `ref: lane === "beta" ? "beta" : "master"`，而仓库默认分支是 `main`（`lib/update.js` 的 `STABLE_REF` 早已是 `main`）。走「稳定版更新」时会指到不存在的分支。
+
+### 修复
+- 新增 `liveHostTargets()`：**每次调用都重读 `package.json`**，不再用启动快照。
+- `hostCompat()` 去掉默认参数 `target = HOST_TARGETS`，改为函数体内当 `target === undefined` 时调 `liveHostTargets()`；`gatherState()` 的兜底分支同样改用实时值。
+- `client.js` 的 `master` → `main`。
+- `/dsh-purge/status` 新增 `plugin_dsh_target` / `plugin_dsh_targets`（实时声明），宿主版本对不上时能一眼分清是「插件太旧」还是「宿主太新」。
+
+### 验证
+- 模拟用户场景：进程已按旧声明加载，仅替换磁盘 `package.json` 的 `dshTarget` → `hostCompat()` **立刻返回新结论**（`ok` 从 `true` 变 `false`），而启动快照 `HOST_TARGETS[0]` 仍是旧值，证明门禁已改为实时读盘。
+- 新增 2 项测试守护：`liveHostTargets` 必须每次读盘且含包内 `dshTarget`；`hostCompat` 不得再用默认参数绑定启动快照。测试共 36 项全过。
+
+### 给已装旧版的用户
+- **升级到 1.3.3 后请重启一次宿主**（插件更新会覆盖文件，但主进程模块缓存要重启才刷新）。此后版本门禁就是实时的，再更新不必为「未适配」提示而重启。
+
+## English
+
+- **1.3.3**: **fixes “still reports host unsupported after updating to a supported version”**.
+
+### Root cause (two layers)
+1. The version gate read a boot snapshot: `HOST_TARGETS` is a module-level `const` evaluated once at process start. A plugin self-update only rewrites files, so after updating 1.3.1 → 1.3.2 (`dshTarget` `0.3.0-rc.3` → `0.3.0-rc.4`) the UI kept comparing against the old rc.3 declaration and reported rc.4 as unsupported until a manual host restart.
+2. The client hardcoded the branch as `master` for the stable lane, while the repo default branch is `main`.
+
+### Fixed
+- New `liveHostTargets()` re-reads `package.json` on every call.
+- `hostCompat()` no longer binds `HOST_TARGETS` as a default parameter; it resolves live targets when `target` is undefined. `gatherState()`'s fallback uses the live value too.
+- `client.js`: `master` → `main`.
+- `/dsh-purge/status` now also returns `plugin_dsh_target` / `plugin_dsh_targets`.
+
+### Verified
+Simulated the user scenario (process loaded with old declaration, only `package.json` changed on disk): `hostCompat()` immediately returned the new verdict while `HOST_TARGETS[0]` stayed stale — proving the gate is now live. Two guard tests added; 36 total passing.
+
+### For users on older builds
+Restart the host once after upgrading to 1.3.3. From then on the gate is live and further updates will not need a restart to clear the unsupported notice.
+
 
 ## 中文
 

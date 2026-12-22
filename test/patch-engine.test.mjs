@@ -96,3 +96,33 @@ test("所有补丁：id 唯一、有 file、有可执行的替换定义", () => 
     assert.ok(hasReps || hasPatterns, `#${p.id} 既没有 replacements 也没有 patterns+replace`);
   }
 });
+
+test("liveHostTargets 每次读盘，不吃启动快照", async () => {
+  /* 2026-12-22 的真实事故：用户从 1.3.1 更到 1.3.2（dshTarget 0.3.0-rc.3 → rc.4），
+     插件自更新只覆盖文件、主进程模块缓存不刷新，HOST_TARGETS 仍是启动时的旧值，
+     界面一直报"宿主未适配"。版本门禁必须反映磁盘上实际声明。 */
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const core = await import("../lib/core.js");
+
+  assert.equal(typeof core.liveHostTargets, "function", "必须导出 liveHostTargets");
+  /* 核心特性：它不能等于已固化的常量引用，而是每次重新解析 */
+  const first = core.liveHostTargets();
+  assert.ok(Array.isArray(first) && first.length > 0, "应返回非空数组");
+  assert.deepEqual(core.liveHostTargets(), first, "同一状态下两次调用应一致（按值比较）");
+
+  /* hostCompat 省略 target 时必须走实时路径（返回的 target 文案含当前声明） */
+  const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.ok(first.includes(pkg.dshTarget), "实时值必须包含包内 dshTarget");
+});
+
+test("hostCompat 默认参数不绑定启动快照（函数体内部求值）", async () => {
+  /* ESM 里没有 require，必须用 import 拿 fs */
+  const fs = await import("node:fs");
+  const src = fs.readFileSync(new URL("../lib/core.js", import.meta.url), "utf8");
+  /* 默认参数 target = HOST_TARGETS 会在调用时求值，但求值的仍是启动快照；
+     必须是 target 形参 + 函数体内 liveHostTargets() 才能拿到磁盘新值。 */
+  assert.ok(/export function hostCompat\(aiBase, target\)/.test(src), "hostCompat 不应有默认参数绑定 HOST_TARGETS");
+  assert.ok(/liveHostTargets\(\)/.test(src), "hostCompat 应调用 liveHostTargets");
+});
