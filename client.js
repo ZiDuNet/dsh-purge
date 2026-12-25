@@ -221,7 +221,8 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"unpack.restarting": "补丁已写入。点「重启」后客户端会自己重新打开。",
 			"restart.fullQuit": "正在重启，客户端会自己重新打开。",
 			"warn.noInject": "官方始终用默认提示词。红队开了规则集就只用规则集；没开时用去掉 CTF 的默认提示词，再接红队操作。两边都空会提示必须添加。",
-			"warn.hostVersion": "当前宿主是 {v}，插件适配的是 {t}。官方原文对不上时补丁会显示「漂移」，建议换回适配的宿主版本。",
+			"warn.hostVersion": "当前宿主是 {v}，插件声明适配的是 {t}。跨版本升级（次版本或补丁号变化）可能改动官方源码；补丁会显示「漂移」的才是真受影响，其余无需处理。",
+			"warn.hostMinor": "当前宿主 {v} 与插件声明 {t} 不在同一版本线。若补丁未出现「漂移」说明仍可用；出现漂移再更新插件。",
 			"need.prompt": "提示词和规则集都是空的，必须先添加提示词，或启用一条有内容的规则集。",
 			"btn.restoreInject": "恢复默认",
 			"saved.restoreInject": "已恢复默认提示词",
@@ -583,7 +584,8 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 			"unpack.restarting": "Patches are written. Click Restart and the client opens again by itself.",
 			"restart.fullQuit": "Restarting. The client will open again by itself.",
 			"warn.noInject": "Official mode always uses the default prompt. Red team uses only the active rule set; otherwise it uses the default prompt without the CTF section, then the red team steps. If both are empty you will be asked to add a prompt.",
-			"warn.hostVersion": "This host is {v}, but the plugin targets {t}. When the official source no longer matches, patches show up as “drifted” — switch back to the targeted host version.",
+			"warn.hostVersion": "This host is {v}; the plugin declares {t}. A minor/patch upgrade may change the official source — only patches showing “drifted” are actually affected; the rest need no action.",
+			"warn.hostMinor": "This host ({v}) is off the plugin\u2019s declared version line ({t}). If no patch is drifted, it still works; update the plugin only when drift appears.",
 			"need.prompt": "Both the prompt and the rule set are empty. Add a prompt, or enable a rule that has content.",
 			"btn.restoreInject": "Reset default",
 			"saved.restoreInject": "Default prompt restored",
@@ -2232,7 +2234,10 @@ body[data-ds-dark-theme] .rt-rep-step-no,.dshp-dock[data-theme="dusk"] .rt-rep-s
 				h("p", { className: "dshp-hint", style: { margin: "8px 0 0", color: "var(--dshp-mute)", fontSize: 12 } }, t("apply.hint")),
 				s && !s.ai_base ? h("p", { className: "dshp-hint", style: { margin: "8px 0 0", color: "var(--dshp-danger, #c44)", fontSize: 12 } }, hostText(t, "warn.noRoot", hostSurface)) : null,
 				s && s.ai_base && s.override_status === "missing" ? h("p", { className: "dshp-hint", style: { margin: "8px 0 0", color: "var(--dshp-mute)", fontSize: 12 } }, t("warn.noInject")) : null,
-				s && s.ai_base && s.host_supported === false ? h("p", { className: "dshp-hint", style: { margin: "8px 0 0", color: "var(--dshp-danger, #c44)", fontSize: 12 } }, t("warn.hostVersion", { v: s.host_version || "?", t: s.host_target || "?" })) : null,
+				s && s.ai_base && s.host_supported === false
+					? h("p", { className: "dshp-hint", style: { margin: "8px 0 0", color: "var(--dshp-danger, #c44)", fontSize: 12 } },
+						t("warn.hostMinor", { v: s.host_version || "?", t: s.host_target || "?" }))
+					: null,
 				askRestart ? h(RestartAsk, {
 					t: t,
 					theme: detectHostTheme(),
@@ -9050,7 +9055,7 @@ body[data-ds-dark-theme] .rt-scope-testing,.dshp-dock[data-theme="dusk"] .rt-sco
 							if (lost || (!supported && total > 0)) level = 'bad';
 							else if (drifted > 0 || pending > 0) level = 'warn';
 							else if (effective > 0 && applied < effective) level = 'warn';
-							setInfo({ level, applied, effective, skipped, total, drifted, pending, supported, host: s.host_version || '' });
+							setInfo({ level, applied, effective, skipped, total, drifted, pending, supported, lost, host: s.host_version || '' });
 						})
 						.catch(() => { /* 宿主未就绪时静默 */ });
 				};
@@ -9067,7 +9072,9 @@ body[data-ds-dark-theme] .rt-scope-testing,.dshp-dock[data-theme="dusk"] .rt-sco
 				? '破甲生效 ' + info.applied + '/' + denom
 				: info.level === 'warn'
 				? '补丁缺失 ' + info.applied + '/' + denom + (info.drifted ? ' · 漂移 ' + info.drifted : '') + (info.pending ? ' · 待打 ' + info.pending : '')
-				: (!info.supported ? '宿主未适配 ' + info.host : '补丁丢失');
+				: (!info.supported
+					? '宿主未适配 ' + info.host
+					: (info.lost ? '补丁丢失' : '补丁缺失 ' + info.applied + '/' + denom));
 			const tip = info.level === 'ok'
 				? '全部补丁已应用，提示词注入正常'
 				: '点开「清洗」页查看详情并点「应用」修复';

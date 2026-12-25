@@ -1,4 +1,52 @@
-# 1.3.3
+# 1.3.4
+
+## 中文
+
+- 版本 **1.3.4**：**小版本不再打扰 + 修「补丁丢失」误报**。
+
+### 一、小版本不再报「宿主未适配」
+官方发版很密（0.3.0-rc.1 → rc.2 → … → rc.5），但补丁锚定的源码在同一个 `0.3.0` 内部几乎不动。按精确版本号判定，用户每装一次补丁版本，面板就红一次，而实际上**一条 pattern 都没漂移**——报警失去意义。
+
+新规则：**`major.minor.patch` 相同即视为兼容**，预发布号差异（rc.4 ↔ rc.5、alpha.3 ↔ rc.1）只在内部留 `drift: "prerelease"` 痕迹，不提示用户。只有真正的跃迁才提醒：
+
+| 场景 | 结果 |
+|---|---|
+| 0.3.0-rc.4 ↔ 0.3.0-rc.5 | 兼容，不提示 |
+| 0.3.0 ↔ 0.3.1 | 不兼容，`drift: patch` |
+| 0.3.x ↔ 0.4.0 | 不兼容，`drift: minor` |
+| 0.x ↔ 1.x | 不兼容，`drift: major` |
+
+`dshTarget` 升到 `0.3.0-rc.5`，白名单保留 rc.4 / rc.3 / 0.2.3-alpha.3 等历史版本。前端提示语同步改为分级说明（不再说「建议换回适配版本」，而是「补丁没漂移就说明还能用」）。
+
+### 二、修「补丁丢失」误报
+`patchesLostAfterHostReset()` 原先只看 `dsh-system-prompt/lib/index.js` 一个文件里的 identity + inject 两组标记。宿主一旦重构这段（换文件/换文案），标记永远不在，**其余几十条补丁其实都好好打着**，面板却报「补丁丢失」，用户点「应用」也消不掉。
+
+修复：
+- 标记缺失时，用**实际补丁状态兜底**——`applied > 0 && pending === 0` 就判定没丢，不再误报。
+- 该函数改为 `async`（内部要 `await patchStatus`），调用处同步 `await`。
+- 徽标文案区分两种情形：真丢了显示「补丁丢失」，只是数量不足则显示「补丁缺失 N/M」，不再一律说「丢失」。
+
+### 验证
+- 本机 rc.4 宿主：`patchesLostAfterHostReset() === false`，徽标绿色「破甲生效 60/60」，清洗页 60/61（跳过 1），无任何告警。
+- 新增 1 项测试：`hostCompat` 同基线不同预发布号必须兼容、真跃迁必须按 patch/minor/major 分级报警。测试共 37 项全过。
+
+## English
+
+- **1.3.4**: **stop nagging on prerelease bumps + fix the false “patches lost”**.
+
+### 1) Prerelease bumps no longer report “host unsupported”
+Official releases are dense (0.3.0-rc.1 … rc.5) but the anchored source barely changes within one `0.3.0`. Judging by exact version made the panel go red on every patch release while **zero patterns actually drifted**.
+
+New rule: **same `major.minor.patch` is compatible**; prerelease differences (rc.4 ↔ rc.5) only record `drift: "prerelease"` internally. Only real jumps warn: patch (`0.3.0`→`0.3.1`), minor (`0.3`→`0.4`), major (`0.x`→`1.x`). `dshTarget` bumped to `0.3.0-rc.5`; older versions stay in the whitelist. UI wording updated to explain that a host without drifted patches still works.
+
+### 2) False “patches lost”
+`patchesLostAfterHostReset()` used to check only the identity + inject markers in one file. If the host refactors that code, the markers never appear and the panel wrongly reported “patches lost” even though dozens of patches were applied — and clicking Apply could not clear it.
+
+Fixed by falling back to **actual patch status** (`applied > 0 && pending === 0` ⇒ not lost), making the function `async` (it now awaits `patchStatus`), and splitting the badge wording into “补丁丢失” (truly lost) vs “补丁缺失 N/M” (just short).
+
+### Verified
+On the local rc.4 host: `patchesLostAfterHostReset() === false`, green badge “破甲生效 60/60”, clean page 60/61 (1 skipped), no warnings. One new test added for the version-drift levels; 37 total passing.
+
 
 ## 中文
 

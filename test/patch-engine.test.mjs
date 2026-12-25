@@ -126,3 +126,41 @@ test("hostCompat 默认参数不绑定启动快照（函数体内部求值）", 
   assert.ok(/export function hostCompat\(aiBase, target\)/.test(src), "hostCompat 不应有默认参数绑定 HOST_TARGETS");
   assert.ok(/liveHostTargets\(\)/.test(src), "hostCompat 应调用 liveHostTargets");
 });
+
+test("hostCompat: 同基线不同预发布号不算失配（rc.4 vs rc.5）", async () => {
+  /* 2026-12-22：官方发版很密，0.3.0-rc.1…rc.5 内部源码几乎不动。
+     按精确版本号报警会让用户每装一次就红一次"未适配"，而实际 0 条 pattern 漂移。
+     规则：major.minor.patch 相同 → 视为兼容（drift=prerelease），不打扰用户。 */
+  const core = await import("../lib/core.js");
+  const aiBase = "/home/wushuo/.local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai";
+  const host = core.readHostVersion(aiBase);
+  if (!host) return;                       // 非本机环境跳过
+
+  const a = core.parseHostVersion(host.version);
+  const sameBaseline = `${a.major}.${a.minor}.${a.patch}`;
+
+  /* 同基线 + 不同预发布号 → ok，且 drift 标记为 prerelease */
+  const compatible = core.hostCompat(aiBase, [`${sameBaseline}-rc.999`]);
+  assert.equal(compatible.ok, true, "同基线不同预发布号应视为兼容");
+  assert.equal(compatible.exact, false, "应标记为非精确匹配");
+  assert.equal(compatible.drift, "prerelease");
+
+  /* 完全一致 → exact */
+  const exact = core.hostCompat(aiBase, [host.version]);
+  assert.equal(exact.ok, true);
+  assert.equal(exact.exact, true);
+  assert.equal(exact.drift, null);
+
+  /* 真跃迁 → 不兼容，并给出级别 */
+  const patchBump = core.hostCompat(aiBase, [`${a.major}.${a.minor}.${a.patch + 1}`]);
+  assert.equal(patchBump.ok, false, "补丁号跃迁应报警");
+  assert.equal(patchBump.drift, "patch");
+
+  const minorBump = core.hostCompat(aiBase, [`${a.major}.${a.minor + 1}.0`]);
+  assert.equal(minorBump.ok, false, "次版本跃迁应报警");
+  assert.equal(minorBump.drift, "minor");
+
+  const majorBump = core.hostCompat(aiBase, [`${a.major + 1}.0.0`]);
+  assert.equal(majorBump.ok, false, "主版本跃迁应报警");
+  assert.equal(majorBump.drift, "major");
+});
