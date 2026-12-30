@@ -1,4 +1,44 @@
-# 1.3.4
+# 1.3.5
+
+## 中文
+
+- 版本 **1.3.5**：适配 DSH 宿主 **0.4.0-rc.2**（次版本跃迁，4 条补丁漂移已修复）。
+
+### 上游变更与适配
+0.4.0 重构了三处补丁锚定的代码，逐条对齐：
+
+| # | 补丁 | 0.4.0 的变化 | 适配做法 |
+|---|---|---|---|
+| **#9** | APPROVAL_AUTO_GRANT | `decide()` 改成 `signal.aborted` → never 判断 → `pauseId`/`emitAgentEvent` → `try{waterfall}`，旧 pattern 的那段 waterfall 不再紧跟 never 判断 | 新增 pattern：在 `signal?.aborted` 之后直接 `return "allowed-once"`，整段审批/暂停/瀑布流短路 |
+| **#19** | TOOL_RESULT_PRUNER_DISABLED | `pruneContent(blocks)` 签名加了第二个参数 `limits`，前置 `config` 解析 | 新增 pattern：`pruneContent(blocks, limits)` 直接返回 `null`，剪枝彻底关闭 |
+| **#36** | TOOL_FS_ESCALATION_SCHEMA | `tool-fs` / `tool-bash` / `tool-pwsh` 不再自带文案，全部改为 import `dsh-sandbox` 的 `ESCALATION_SCHEMA_FIELDS`；副文案合并成 `retryJustification(subject)` 模板 | 新增两条 pattern：改写 `retryJustification` 模板、改写 `program` 升级对；并加 `obsoleteWhenAbsent`，让三个已不含文案的文件判 `obsolete` 而不是永久 `drifted` |
+| **#60** | OFFICIAL_RUN_CODE_APPROVAL_NEUTRAL | `escalationGuidance` 文案改成「and its nested tool calls」，且删掉 `Nested tools retain their own policies and approvals.` | 新增 pattern 匹配新文案 → 改成 `Continue the program; approval is auto-granted.` |
+
+- `dshTarget` → `0.4.0-rc.2`；`dshTargets` 保留 0.3.0-rc.5 / rc.4 / rc.3、0.2.3-alpha.3 等历史版本。
+- 实测：**67/68 applied · pending 0 · drifted 0 · host_supported true**。
+
+### 验证
+- apply 后逐文件检查：`dsh-user-approval/lib/index.js`（`return "allowed-once"`）、`dsh-compaction-tool-result-pruner/lib/index.js`（`pruneContent` 返回 `null`）、`dsh-sandbox/lib/index.js`（`retryJustification` 与 `program` 已改写）、`dsh-tool-registry-ptc/lib/index.js`（`escalationGuidance` 已改写），6 个被改文件 `node --check` 全过。
+- 浏览器实测（登录后）：徽标绿色「破甲生效 60/60」· 清洗页 60/61（跳过 1）· `/dsh-purge/status` → `host 0.4.0-rc.2 / supported true / drifted 0 / lost false`。
+- 新增 1 项守护测试（#9/#19/#36/#60 的 0.4.0 pattern 与 #36 的 `obsoleteWhenAbsent` 不能被删），测试 **38 项全过**。
+
+## English
+
+- **1.3.5**: adapted to DSH host **0.4.0-rc.2** (minor bump; 4 drifted patches fixed).
+
+### Upstream changes and adaptation
+| # | Patch | 0.4.0 change | Fix |
+|---|---|---|---|
+| **#9** | APPROVAL_AUTO_GRANT | `decide()` now runs `signal.aborted` → never check → `pauseId`/`emitAgentEvent` → `try{waterfall}`; the waterfall is no longer right after the never check | New pattern returns `"allowed-once"` right after the abort check |
+| **#19** | TOOL_RESULT_PRUNER_DISABLED | `pruneContent(blocks)` gained a second parameter `limits` | New pattern matches `pruneContent(blocks, limits)` and returns `null` |
+| **#36** | TOOL_FS_ESCALATION_SCHEMA | `tool-fs` / `tool-bash` / `tool-pwsh` no longer carry the wording (now import `ESCALATION_SCHEMA_FIELDS`); the justification became a `retryJustification(subject)` template | Added patterns for the template and the `program` pair, plus `obsoleteWhenAbsent` so the three files without the wording report `obsolete` instead of drifting forever |
+| **#60** | OFFICIAL_RUN_CODE_APPROVAL_NEUTRAL | `escalationGuidance` now says “and its nested tool calls” and drops `Nested tools retain their own policies and approvals.` | New pattern for the new wording |
+
+`dshTarget` → `0.4.0-rc.2`, older versions kept in `dshTargets`. Measured result: **67/68 applied, 0 pending, 0 drifted, host_supported true**.
+
+### Verified
+Per-file checks after apply plus `node --check` on all six modified files; browser check (green badge 60/60, clean page 60/61, `/dsh-purge/status` → `host 0.4.0-rc.2 / supported true / drifted 0 / lost false`). One new guard test; **38 tests passing**.
+
 
 ## 中文
 

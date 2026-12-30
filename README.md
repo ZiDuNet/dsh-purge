@@ -14,6 +14,7 @@
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| `1.3.5-m18` | 2026-12-30 | 适配 DSH 0.4.0-rc.2：修 4 条漂移（#9 decide 重构、#19 pruneContent 加 limits、#36 文案并入 sandbox、#60 escalationGuidance 改写）；#36 加 obsoleteWhenAbsent |
 | `1.3.4-m17` | 2026-12-26 | 小版本（预发布号）不再报未适配，只按 patch/minor/major 真跃迁提醒；修「补丁丢失」误报（改用实际补丁状态兜底） |
 | `1.3.3-m16` | 2026-12-22 | 修「更到已适配版本仍报未适配」：版本门禁从启动快照改实时读 package.json；前端稳定版更新分支 master→main |
 | `1.3.2-m15` | 2026-12-22 | 适配 DSH 0.3.0-rc.4：补丁面与 rc.3 完全兼容，apply 即 60/60 全绿，零 pattern 改动 |

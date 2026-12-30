@@ -164,3 +164,23 @@ test("hostCompat: 同基线不同预发布号不算失配（rc.4 vs rc.5）", as
   assert.equal(majorBump.ok, false, "主版本跃迁应报警");
   assert.equal(majorBump.drift, "major");
 });
+
+test("0.4.0 适配的 pattern 都在（#9/#19/#36/#60）", async () => {
+  /* 0.4.0-rc.2 的四条漂移靠这些新 pattern 修好；删掉它们下次升级会重新变红。 */
+  const core = await import("../lib/core.js");
+  const has = (id, needle) => {
+    const p = core.ALL_PATCHES.find((x) => x.id === id);
+    assert.ok(p, `缺补丁 #${id}`);
+    const texts = (p.replacements || []).map((r) => String(r.pattern || ""));
+    assert.ok(texts.some((s) => s.includes(needle)), `#${id} 缺 0.4.0 pattern: ${needle}`);
+  };
+  has(9, 'async decide(req, session) {\n\t\tconst signal = req.signal;');
+  has(19, 'pruneContent(blocks, limits) {');
+  has(36, 'const retryJustification = (subject) =>');
+  has(36, 'program: escalationPair(');
+  has(60, 'A sandbox escalation approves this complete program and its nested tool calls for one execution only.');
+
+  /* #36 必须声明 obsoleteWhenAbsent，否则 0.4.0 下 tool-fs/tool-bash/tool-pwsh 会永远 drifted */
+  const p36 = core.ALL_PATCHES.find((x) => x.id === 36);
+  assert.ok(Array.isArray(p36.obsoleteWhenAbsent) && p36.obsoleteWhenAbsent.length > 0, "#36 缺 obsoleteWhenAbsent");
+});
